@@ -67,9 +67,35 @@
 .existing { margin-top: 56px; max-width: 640px; }
 .existing .eyebrow { margin-bottom: 10px; }
 .existing-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
-.existing-list li {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 13px;
-}
+.existing-list li { padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.existing-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.existing-actions { display: flex; gap: 14px; align-items: center; flex-shrink: 0; }
 .existing-list li span { color: var(--muted); font-size: 12px; }
 .existing-list a { font-size: 12px; color: var(--muted); }
+.dates-summary { display: inline-block; margin-top: 2px; }
+
+.link-btn {
+  font: inherit; font-size: 12px; color: var(--ink); background: none; border: 0;
+  padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.link-btn:disabled { opacity: .5; cursor: default; }
+
+.dates-panel { margin-top: 12px; padding: 16px; background: #fbfaf8; border: 1px solid var(--line); display: grid; gap: 14px; }
+.dates-help { margin: 0; font-size: 12px; color: var(--muted); }
+.dates-panel fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.dates-panel legend { font-size: 12px; font-weight: 600; padding: 0; margin-bottom: 8px; }
+.dates-panel .none { margin: 0; font-size: 13px; color: var(--muted); }
+.date-row { display: flex; align-items: center; gap: 8px; }
+.date-row input {
+  font: inherit; font-size: 16px; padding: 7px 8px; border: 1px solid var(--line);
+  background: #fff; border-radius: 0; min-width: 0; flex: 1;
+}
+.date-row input:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+.date-row .to { font-size: 12px; color: var(--muted); }
+.date-x {
+  width: 30px; height: 30px; flex-shrink: 0; border: 1px solid var(--line); background: #fff;
+  font-size: 17px; line-height: 1; cursor: pointer; color: var(--ink);
+}
+.date-x:hover { border-color: var(--ink); }
+.date-add { justify-self: start; font: inherit; font-size: 12px; background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.dates-panel .publish-row .book { padding: 10px 18px; }

@@ -1,8 +1,10 @@
 /*
-  HI.INYA admin: add a piece
-  --------------------------
+  HI.INYA admin: add a piece, edit dates
+  --------------------------------------
   Photos are resized in the browser, sent to /api/admin one at a time, then
   "publish" commits the piece to GitHub and Vercel redeploys the site.
+  "Edit dates" on a piece under "On the site" changes its booked and
+  laundering dates the same way.
 */
 (function () {
   "use strict";
@@ -222,7 +224,7 @@
       setBusy(true, "Publishing…");
       return api("publish", { piece: piece, photos: shas });
     }).then(function (r) {
-      PRODUCTS.push({ id: r.id, name: piece.name, brand: piece.brand, category: piece.category });
+      PRODUCTS.push({ id: r.id, name: piece.name, brand: piece.brand, category: piece.category, booked: piece.booked, laundering: piece.laundering });
       renderExisting();
       setBusy(false);
       showDone(piece.name, r.id);
@@ -253,11 +255,169 @@
   });
 
   // ---------- pieces already on the site ----------
+  var existingEl = document.getElementById("existing");
+  var openId = null;      // piece whose dates are being edited
+  var draft = null;       // { booked: [{from, to}], laundering: [...] }
+  var savingDates = false;
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function findPiece(id) {
+    for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].id === id) return PRODUCTS[i];
+    return null;
+  }
+  function shortDate(d) { return MONTHS[+d.slice(5, 7) - 1] + " " + +d.slice(8, 10); }
+  function rangeText(d) {
+    if (!Array.isArray(d)) return shortDate(d);
+    if (d[0] === d[1]) return shortDate(d[0]);
+    if (d[0].slice(0, 7) === d[1].slice(0, 7)) return shortDate(d[0]) + "–" + +d[1].slice(8, 10);
+    return shortDate(d[0]) + " – " + shortDate(d[1]);
+  }
+  function datesSummary(p) {
+    var parts = [];
+    if (p.booked && p.booked.length) parts.push("Booked " + p.booked.map(rangeText).join(", "));
+    if (p.laundering && p.laundering.length) parts.push("Laundering " + p.laundering.map(rangeText).join(", "));
+    return parts.length ? parts.join(" · ") : "No dates set";
+  }
+  function toRows(list) {
+    return (list || []).map(function (d) {
+      return Array.isArray(d) ? { from: d[0], to: d[1] === d[0] ? "" : d[1] } : { from: d, to: "" };
+    });
+  }
+  function fromRows(rows, label) {
+    var out = [];
+    rows.forEach(function (r) {
+      if (!r.from && !r.to) return;
+      if (!r.from) throw new Error(label + ": add a start date for " + r.to + ", or remove that row.");
+      if (r.to && r.to < r.from) throw new Error(label + ": " + r.from + " to " + r.to + " ends before it starts.");
+      out.push(r.to && r.to !== r.from ? [r.from, r.to] : r.from);
+    });
+    out.sort(function (a, b) {
+      var x = Array.isArray(a) ? a[0] : a, y = Array.isArray(b) ? b[0] : b;
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+    return out;
+  }
+
+  function rowsHtml(kind, rows) {
+    return rows.map(function (r, i) {
+      return '<div class="date-row">' +
+        '<input type="date" aria-label="From" data-kind="' + kind + '" data-i="' + i + '" data-f="from" value="' + esc(r.from) + '" />' +
+        '<span class="to">to</span>' +
+        '<input type="date" aria-label="To (leave empty for one day)" data-kind="' + kind + '" data-i="' + i + '" data-f="to" value="' + esc(r.to) + '" />' +
+        '<button type="button" class="date-x" data-del="' + kind + '" data-i="' + i + '" aria-label="Remove these dates">&times;</button>' +
+      "</div>";
+    }).join("") || '<p class="none">None</p>';
+  }
+
+  function panelHtml() {
+    return '<div class="dates-panel">' +
+      '<p class="dates-help">Pick a start and end date. For a single day, leave the second date empty.</p>' +
+      [["booked", "Booked"], ["laundering", "Laundering"]].map(function (k) {
+        return '<fieldset><legend>' + k[1] + "</legend>" + rowsHtml(k[0], draft[k[0]]) +
+          '<button type="button" class="date-add" data-add="' + k[0] + '">+ Add ' + k[1].toLowerCase() + " dates</button></fieldset>";
+      }).join("") +
+      '<p class="form-error dates-error" role="alert"></p>' +
+      '<div class="publish-row">' +
+        '<button type="button" class="book" data-save>Save dates</button>' +
+        '<button type="button" class="link-btn" data-cancel>Cancel</button>' +
+        '<span class="progress dates-progress" aria-live="polite"></span>' +
+      "</div></div>";
+  }
+
   function renderExisting() {
-    document.getElementById("existing").innerHTML = PRODUCTS.map(function (p) {
-      return "<li><div>" + esc(p.name) + "<br /><span>" + esc(p.brand) + " · " + esc(p.category) +
-        '</span></div><a href="/#item-' + esc(p.id) + '" target="_blank" rel="noopener">View</a></li>';
+    existingEl.innerHTML = PRODUCTS.map(function (p) {
+      var open = p.id === openId;
+      return '<li data-id="' + esc(p.id) + '"><div class="existing-row"><div>' + esc(p.name) + "<br /><span>" + esc(p.brand) + " · " + esc(p.category) +
+        '</span><br /><span class="dates-summary">' + esc(datesSummary(p)) + "</span></div>" +
+        '<div class="existing-actions">' +
+          (open ? "" : '<button type="button" class="link-btn" data-edit>Edit dates</button>') +
+          '<a href="/#item-' + esc(p.id) + '" target="_blank" rel="noopener">View</a>' +
+        "</div></div>" + (open ? panelHtml() : "") + "</li>";
     }).join("");
+  }
+
+  function panelEl() { return existingEl.querySelector(".dates-panel"); }
+  function setDatesBusy(on, msg) {
+    savingDates = on;
+    var panel = panelEl();
+    if (!panel) return;
+    Array.prototype.forEach.call(panel.querySelectorAll("input, button"), function (el) { el.disabled = on; });
+    panel.querySelector(".dates-progress").textContent = msg || "";
+  }
+  function focusLastFrom(kind) {
+    var inputs = existingEl.querySelectorAll('input[data-kind="' + kind + '"][data-f="from"]');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  }
+
+  existingEl.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!draft || !t.hasAttribute("data-kind")) return;
+    draft[t.getAttribute("data-kind")][+t.getAttribute("data-i")][t.getAttribute("data-f")] = t.value;
+  });
+
+  existingEl.addEventListener("click", function (e) {
+    if (savingDates) return;
+    var b = e.target.closest("button");
+    if (!b) return;
+    var li = b.closest("li");
+
+    if (b.hasAttribute("data-edit")) {
+      var p = findPiece(li.getAttribute("data-id"));
+      openId = p.id;
+      draft = { booked: toRows(p.booked), laundering: toRows(p.laundering) };
+      renderExisting();
+      return;
+    }
+    if (b.hasAttribute("data-cancel")) {
+      openId = draft = null;
+      renderExisting();
+      return;
+    }
+    if (b.hasAttribute("data-add")) {
+      var kind = b.getAttribute("data-add");
+      draft[kind].push({ from: "", to: "" });
+      renderExisting();
+      focusLastFrom(kind);
+      return;
+    }
+    if (b.hasAttribute("data-del")) {
+      draft[b.getAttribute("data-del")].splice(+b.getAttribute("data-i"), 1);
+      renderExisting();
+      return;
+    }
+    if (b.hasAttribute("data-save")) saveDates();
+  });
+
+  function saveDates() {
+    var piece = findPiece(openId);
+    var errEl = panelEl().querySelector(".dates-error");
+    errEl.textContent = "";
+    var booked, laundering;
+    try {
+      booked = fromRows(draft.booked, "Booked");
+      laundering = fromRows(draft.laundering, "Laundering");
+    } catch (err) {
+      errEl.textContent = err.message;
+      return;
+    }
+    setDatesBusy(true, "Saving…");
+    api("dates", {
+      id: piece.id,
+      booked: booked,
+      laundering: laundering,
+      before: { booked: piece.booked || [], laundering: piece.laundering || [] },
+    }).then(function () {
+      piece.booked = booked;
+      piece.laundering = laundering;
+      savingDates = false;
+      openId = draft = null;
+      renderExisting();
+      var li = existingEl.querySelector('li[data-id="' + piece.id.replace(/"/g, "") + '"] .dates-summary');
+      if (li) li.textContent = datesSummary(piece) + " · Saved, live in about a minute";
+    }).catch(function (err) {
+      setDatesBusy(false);
+      panelEl().querySelector(".dates-error").textContent = err.message;
+    });
   }
 
   renderExisting();

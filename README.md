@@ -38,9 +38,15 @@ Then redeploy. Your browser asks for the username and password the first time yo
 
 `proxy.js` checks the password on Vercel's servers before sending anything under `/admin` or `/api`, and `api/admin.js` checks it again. On your own computer nothing is locked and **Publish** won't work, because it only runs on Vercel.
 
+## Changing booked and laundering dates (admin page)
+
+On `/admin`, scroll to **On the site** and click **Edit dates** next to a piece. Change a date, remove one with **×**, or add more with **+ Add booked dates** / **+ Add laundering dates**. For a single day, leave the second date empty. Click **Save dates** and the calendar updates in about a minute, in a commit "Update dates for <name> (from admin)".
+
+If the dates were changed somewhere else (another device, or `products.js` edited on GitHub) since you opened the admin page, saving stops and asks you to reload, so nothing gets overwritten.
+
 ## Updating pieces and the calendar
 
-To edit or remove a piece, or change its dates, open `products.js`. Each piece looks like this:
+To edit or remove a piece, or change its dates by hand, open `products.js`. Each piece looks like this:
 
 ```js
 {
