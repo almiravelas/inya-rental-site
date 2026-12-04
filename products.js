@@ -28,8 +28,8 @@ window.INYA_PRODUCTS = [
     size: "S / EU 36 / UK 8 / US 4",
     price: "500 (2 days) · 550 (3 days)",
     images: ["images/dahlia-1.jpg", "images/dahlia-2.jpg", "images/dahlia-3.jpg"],
-    booked: [["2026-11-20", "2026-11-22"]],
-    laundering: ["2026-11-19", "2026-11-23"],
+    booked: [["2026-11-20", "2026-11-22"], ["2026-12-07", "2026-12-08"]],
+    laundering: ["2026-12-06", "2026-12-09"],
   },
   {
     id: "diana",
